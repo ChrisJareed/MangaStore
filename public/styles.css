@@ -222,3 +222,5 @@ tbody tr:hover { background: #fcfbff; }
   .form-grid { grid-template-columns: 1fr; } .sale-form { flex-direction: column; align-items: stretch; } .sale-form .field { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+.enlace-caja{display:block;padding:16px;background:#183f70;color:white;text-align:center;font-weight:bold}
