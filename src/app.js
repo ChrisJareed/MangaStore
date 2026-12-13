@@ -29,7 +29,7 @@ function camposCliente(body) {
 function temporal(id) { if (id < 9900) throw new ErrorUsuario(403, 'Los clientes originales son de solo consulta. Usa un ID desde 9900 para la demostración.'); }
 const serializar = obj => JSON.stringify(obj, null, 2);
 function traza(tipo, consulta, explicacion, resultado) { return { tipo, consulta, explicacion, resultado }; }
-export function crearApp({ repositorio, modoPrueba = false }) {
+export function crearApp({ repositorio, modoPrueba = false, oracle = null }) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -56,6 +56,18 @@ export function crearApp({ repositorio, modoPrueba = false }) {
       throw new ErrorUsuario(409, 'Prepara primero la base de demostración con npm run preparar-demo.');
     }
     next();
+  });
+  app.get('/api/oracle/estado', async (req, res) => {
+    res.json({ ok: true, datos: oracle ? await oracle.estado() : { habilitado: false, listo: false } });
+  });
+  app.post('/api/oracle/sincronizar', async (req, res) => {
+    if (!oracle) throw new ErrorUsuario(503, 'Oracle no está configurado.');
+    res.json({ ok: true, datos: await oracle.sincronizar(), mensaje: 'Copia documental actualizada desde Oracle.' });
+  });
+  app.post('/api/oracle/ventas', async (req, res) => {
+    if (!oracle) throw new ErrorUsuario(503, 'Oracle no está configurado.');
+    const datos = await oracle.registrarVenta(req.body);
+    res.status(201).json({ ok: true, datos, mensaje: datos.advertencia || `Venta ${datos.folio} confirmada y sincronizada.` });
   });
   app.get('/api/estado', async (req, res) => {
     const estado = await repositorio.estado();
@@ -119,7 +131,7 @@ export function crearApp({ repositorio, modoPrueba = false }) {
     if (err.code === 11000) { status = 409; mensaje = 'Ese ID o correo ya está registrado. Usa otro.'; }
     else if (err.code === 121) { status = 422; mensaje = 'MongoDB rechazó el documento porque no cumple el esquema de validación.'; }
     else if (err.type === 'entity.parse.failed') { status = 400; mensaje = 'El cuerpo JSON no es válido.'; }
-    else if (status === 500) { console.error('Fallo de API:', err.name, err.code || 'sin código'); status = 503; mensaje = 'No se pudo consultar MongoDB. Comprueba que el servicio esté iniciado y revisa la consola del servidor.'; }
+    else if (status === 500) { console.error('Fallo de API:', err.name, err.code || 'sin código'); status = 503; mensaje = req.path.startsWith('/api/oracle') ? 'No se pudo conectar con Oracle o sincronizar. Revisa las conexiones y la consola del servidor.' : 'No se pudo consultar MongoDB. Comprueba que el servicio esté iniciado y revisa la consola del servidor.'; }
     res.status(status).json({ ok: false, mensaje });
   });
   return app;
